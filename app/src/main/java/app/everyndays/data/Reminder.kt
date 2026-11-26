@@ -48,21 +48,18 @@ data class Reminder(
     /** The reminder after the current one is marked done, or skipped, on [date]. */
     fun completed(date: LocalDate, skipped: Boolean = false): Reminder {
         val newHistory = history + Completion(done = date, due = nextDue, skipped = skipped)
-        val next = schedule.next(nextDue, date, streak)
-        val ended = next == null ||
-            (endKind == EndKind.AFTER_COUNT && newHistory.size >= endCount) ||
-            (endKind == EndKind.ON_DATE && endDate != null && next.first.isAfter(endDate))
-        return if (ended || next == null) {
-            copy(history = newHistory, finished = true, notifiedFor = null, advanceNotifiedFor = null)
-        } else {
-            copy(
-                history = newHistory,
-                nextDue = next.first,
-                streak = next.second,
-                notifiedFor = null,
-                advanceNotifiedFor = null,
-            )
-        }
+        val finishedCopy = copy(history = newHistory, finished = true, notifiedFor = null, advanceNotifiedFor = null)
+        val (nextDate, nextStreak) = schedule.next(nextDue, date, streak) ?: return finishedCopy
+        val ended = (endKind == EndKind.AFTER_COUNT && newHistory.size >= endCount) ||
+            (endKind == EndKind.ON_DATE && endDate != null && nextDate.isAfter(endDate))
+        if (ended) return finishedCopy
+        return copy(
+            history = newHistory,
+            nextDue = nextDate,
+            streak = nextStreak,
+            notifiedFor = null,
+            advanceNotifiedFor = null,
+        )
     }
 
     /** Where the next one would land if marked done on [date]; null if that would be the last. */
