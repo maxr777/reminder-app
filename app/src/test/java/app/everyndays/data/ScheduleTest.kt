@@ -132,4 +132,23 @@ class ScheduleTest {
         ).copy(paused = true)
         assertEquals(d("2026-11-27"), weekly.resumed(d("2026-11-26")).nextDue)
     }
+
+    @Test fun dayEndingAt4am() {
+        val r = reminder(Schedule(RepeatKind.DAYS, every = 1, anchor = d("2026-12-07")), "2026-12-07")
+        // 20:00 stays on the date; 01:30 belongs to the night after it.
+        assertEquals(java.time.LocalDateTime.parse("2026-12-07T20:00"), r.dueAt(4))
+        assertEquals(java.time.LocalDateTime.parse("2026-12-08T01:30"), r.copy(time = LocalTime.of(1, 30)).dueAt(4))
+        assertEquals(java.time.LocalDateTime.parse("2026-12-07T01:30"), r.copy(time = LocalTime.of(1, 30)).dueAt(0))
+        // At 2:00 on the 8th it is still the 7th; at 4:00 it is the 8th.
+        assertEquals(d("2026-12-07"), DayClock.logicalDate(java.time.LocalDateTime.parse("2026-12-08T02:00"), 4))
+        assertEquals(d("2026-12-08"), DayClock.logicalDate(java.time.LocalDateTime.parse("2026-12-08T04:00"), 4))
+    }
+
+    @Test fun doneOnAnEarlierDay() {
+        val r = reminder(Schedule(RepeatKind.DAYS, every = 3, anchor = d("2026-12-01")), "2026-12-04")
+        // Forgot to tick it on the 4th; marked on the 7th as done on the 5th.
+        val done = r.completed(d("2026-12-05"))
+        assertEquals(d("2026-12-08"), done.nextDue)
+        assertEquals(d("2026-12-05"), done.history.single().done)
+    }
 }

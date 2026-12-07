@@ -61,6 +61,7 @@ fun DetailsScreen(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onDone: () -> Unit,
+    onDoneOn: (LocalDate) -> Unit,
     onSkip: () -> Unit,
     onPause: (Boolean) -> Unit,
 ) {
@@ -68,6 +69,7 @@ fun DetailsScreen(
     val colors = MaterialTheme.colorScheme
     var confirmDelete by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var pickDoneDate by remember { mutableStateOf(false) }
     val diff = Format.daysBetween(today, r.nextDue)
     val history = r.history.sortedByDescending { it.done }
     val recurring = r.schedule.isRecurring
@@ -172,7 +174,13 @@ fun DetailsScreen(
             }
 
             item {
-                StatusCard(r, today, diff, onDone = onDone, onResume = { onPause(false) }, onEdit = onEdit)
+                StatusCard(
+                    r, today, diff,
+                    onDone = onDone,
+                    onDoneEarlier = { pickDoneDate = true },
+                    onResume = { onPause(false) },
+                    onEdit = onEdit,
+                )
             }
 
             if (r.note.isNotBlank()) {
@@ -231,6 +239,19 @@ fun DetailsScreen(
         }
     }
 
+    if (pickDoneDate) {
+        DateDialog(
+            initial = minOf(today.minusDays(1), maxOf(r.nextDue, today.minusDays(30))),
+            latest = today,
+            title = "When did you do it?",
+            onDismiss = { pickDoneDate = false },
+            onConfirm = {
+                pickDoneDate = false
+                onDoneOn(it)
+            },
+        )
+    }
+
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -255,6 +276,7 @@ private fun StatusCard(
     today: LocalDate,
     diff: Int,
     onDone: () -> Unit,
+    onDoneEarlier: () -> Unit,
     onResume: () -> Unit,
     onEdit: () -> Unit,
 ) {
@@ -339,6 +361,14 @@ private fun StatusCard(
                 Spacer(Modifier.width(8.dp))
             }
             Text(button, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+        if (r.isActive) {
+            TextButton(
+                onClick = onDoneEarlier,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            ) {
+                Text("Done on an earlier day\u2026", fontSize = 15.sp)
+            }
         }
         if (footer != null) {
             Spacer(Modifier.height(12.dp))

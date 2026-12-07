@@ -1,4 +1,4 @@
-# Every N Days
+# Reminders
 
 A small, private reminder app for Android, built for things that repeat (supplements, skincare,
 plants, lenses) and for one-off events.
@@ -13,6 +13,8 @@ plants, lenses) and for one-off events.
 - **Notifications** arrive on time and stay until you mark the reminder done. Optional heads-up
   before (15 minutes to 1 week).
 - **Skip** one occurrence, **pause** and resume, full **history**.
+- **Done on an earlier day**, for when you forgot to tick it off.
+- **Day ends at** (Settings): let the day run past midnight, up to 6:00.
 - **Backup / restore** to a file from the ⋮ menu on the main screen.
 
 Everything is stored on the phone. No account, no internet.

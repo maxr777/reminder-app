@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -43,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -82,6 +84,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import app.everyndays.Format
 import app.everyndays.R
+import app.everyndays.data.DayClock
 import app.everyndays.data.EndKind
 import app.everyndays.data.Reminder
 import app.everyndays.data.RepeatKind
@@ -519,6 +522,13 @@ fun EditScreen(
                         Hint("First time: ${Format.commaDate(first, today)}")
                     }
                 }
+                val dayEnd = DayClock.dayEndHour.value
+                if (time.hour < dayEnd) {
+                    Hint(
+                        "Goes off in the night after that date, because your day ends at " +
+                            "${Format.time(ctx, LocalTime.of(dayEnd, 0))}."
+                    )
+                }
             }
 
             // Heads-up
@@ -833,9 +843,26 @@ private fun NumberDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DateDialog(initial: LocalDate, onDismiss: () -> Unit, onConfirm: (LocalDate) -> Unit) {
+internal fun DateDialog(
+    initial: LocalDate,
+    onDismiss: () -> Unit,
+    onConfirm: (LocalDate) -> Unit,
+    latest: LocalDate? = null,
+    title: String? = null,
+) {
+    val selectable = remember(latest) {
+        latest?.let { max ->
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    !Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate().isAfter(max)
+
+                override fun isSelectableYear(year: Int): Boolean = year <= max.year
+            }
+        } ?: DatePickerDefaults.AllDates
+    }
     val state = rememberDatePickerState(
         initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        selectableDates = selectable,
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,
@@ -851,7 +878,16 @@ private fun DateDialog(initial: LocalDate, onDismiss: () -> Unit, onConfirm: (Lo
             TextButton(onClick = onDismiss) { Text("Cancel") }
         },
     ) {
-        DatePicker(state = state)
+        if (title != null) {
+            DatePicker(
+                state = state,
+                title = {
+                    Text(title, modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp))
+                },
+            )
+        } else {
+            DatePicker(state = state)
+        }
     }
 }
 

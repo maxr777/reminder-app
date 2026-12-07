@@ -12,8 +12,8 @@ android {
         applicationId = "app.everyndays"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.0"
+        versionCode = 4
+        versionName = "2.1"
     }
 
     // The permanent key comes from the KEYSTORE_FILE / KEYSTORE_PASSWORD environment

@@ -3,8 +3,8 @@ package app.everyndays.notify
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import app.everyndays.data.DayClock
 import app.everyndays.data.ReminderStore
-import java.time.LocalDate
 
 /** Fires when the next reminder (or heads-up) is due. */
 class AlarmReceiver : BroadcastReceiver() {
@@ -26,7 +26,8 @@ class DoneReceiver : BroadcastReceiver() {
         val id = intent.getLongExtra(Scheduler.EXTRA_ID, -1L)
         if (id <= 0L) return
         ReminderStore.init(context)
-        ReminderStore.complete(id, LocalDate.now())
+        DayClock.init(context)
+        ReminderStore.complete(id, DayClock.today())
         Scheduler.cancelNotifications(context, id)
         Scheduler.reconcile(context)
     }

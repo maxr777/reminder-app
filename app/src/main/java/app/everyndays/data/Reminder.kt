@@ -36,8 +36,12 @@ data class Reminder(
     val isActive: Boolean get() = !paused && !finished
     val isCycle: Boolean get() = schedule.kind == RepeatKind.CYCLE
     val cycleDay: Int get() = streak + 1
-    val dueAt: LocalDateTime get() = nextDue.atTime(time)
-    val advanceAt: LocalDateTime? get() = if (advanceMinutes > 0) dueAt.minusMinutes(advanceMinutes.toLong()) else null
+    /** The real moment it goes off; times before [dayEndHour] belong to the night after [nextDue]. */
+    fun dueAt(dayEndHour: Int = 0): LocalDateTime =
+        if (time.hour < dayEndHour) nextDue.plusDays(1).atTime(time) else nextDue.atTime(time)
+
+    fun advanceAt(dayEndHour: Int = 0): LocalDateTime? =
+        if (advanceMinutes > 0) dueAt(dayEndHour).minusMinutes(advanceMinutes.toLong()) else null
 
     val lastDone: LocalDate? get() = history.filterNot { it.skipped }.maxOfOrNull { it.done }
     val finishedOn: LocalDate? get() = history.maxOfOrNull { it.done }

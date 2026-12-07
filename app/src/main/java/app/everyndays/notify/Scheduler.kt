@@ -15,11 +15,11 @@ import androidx.core.content.ContextCompat
 import app.everyndays.Format
 import app.everyndays.MainActivity
 import app.everyndays.R
+import app.everyndays.data.DayClock
 import app.everyndays.data.Reminder
 import app.everyndays.data.ReminderStore
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
 
 /**
@@ -38,12 +38,14 @@ object Scheduler {
     fun reconcile(context: Context) {
         val ctx = context.applicationContext
         ReminderStore.init(ctx)
+        DayClock.init(ctx)
         ensureChannel(ctx)
 
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val canNotify = canNotify(ctx)
         val now = LocalDateTime.now()
-        val today = now.toLocalDate()
+        val dayEnd = DayClock.dayEndHour.value
+        val today = DayClock.logicalDate(now, dayEnd)
         val active = nm.activeNotifications.map { it.id }.toSet()
         val items = ReminderStore.items.value
 
@@ -71,7 +73,8 @@ object Scheduler {
                 continue
             }
 
-            if (!r.dueAt.isAfter(now)) {
+            val dueAt = r.dueAt(dayEnd)
+            if (!dueAt.isAfter(now)) {
                 // Due: the main notification replaces any heads-up.
                 cancelIfShowing(adv)
                 if (r.notifiedFor != r.nextDue) {
@@ -88,8 +91,8 @@ object Scheduler {
                 // If the user swiped it away, leave it be; the app still shows it as overdue.
             } else {
                 cancelIfShowing(main)
-                wakeAt(r.dueAt)
-                val advanceAt = r.advanceAt
+                wakeAt(dueAt)
+                val advanceAt = r.advanceAt(dayEnd)
                 if (advanceAt == null) {
                     cancelIfShowing(adv)
                 } else if (!advanceAt.isAfter(now)) {
@@ -110,8 +113,8 @@ object Scheduler {
 
         ReminderStore.setNotified(mainNotified, advanceNotified)
 
-        // Wake up just after midnight to update "late" counts on notifications still showing.
-        if (anyShowing) wakeAt(today.plusDays(1).atTime(LocalTime.of(0, 1)))
+        // Wake up just after the day ends to update "late" counts on notifications still showing.
+        if (anyShowing) wakeAt(DayClock.endOf(today, dayEnd).plusMinutes(1))
         scheduleWake(ctx, nextWake)
     }
 
@@ -159,7 +162,6 @@ object Scheduler {
         )
         val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(0xFF0F6B5C.toInt())
             .setContentTitle(r.name)
             .setContentText(Format.notificationText(r, today))
             .setContentIntent(open)
@@ -169,7 +171,7 @@ object Scheduler {
             .setAutoCancel(false)
             .setOnlyAlertOnce(true)
             .setSilent(silent)
-            .setWhen(millis(r.dueAt))
+            .setWhen(millis(r.dueAt(DayClock.dayEndHour.value)))
             .setShowWhen(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -181,7 +183,6 @@ object Scheduler {
         val nid = advanceId(r.id)
         val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(0xFF0F6B5C.toInt())
             .setContentTitle(r.name)
             .setContentText(Format.advanceText(ctx, r, today))
             .setContentIntent(openIntent(ctx, r, nid))

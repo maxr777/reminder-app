@@ -38,12 +38,12 @@ jobs:
         run: ./gradlew testReleaseUnitTest assembleRelease --no-daemon
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk every-n-days.apk
+        run: cp app/build/outputs/apk/release/app-release.apk reminders.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: every-n-days-apk
-          path: every-n-days.apk
+          name: reminders-apk
+          path: reminders.apk
 
       - name: Publish as the "latest" release
         if: github.ref == 'refs/heads/main'
@@ -51,6 +51,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest every-n-days.apk \
-            --title "Every N Days" \
-            --notes "Latest build from main. Download every-n-days.apk on your phone and open it to install."
+          gh release create latest reminders.apk \
+            --title "Reminders" \
+            --notes "Latest build from main. Download reminders.apk on your phone and open it to install."

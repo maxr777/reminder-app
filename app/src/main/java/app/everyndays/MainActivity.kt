@@ -35,6 +35,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.everyndays.data.DayClock
 import app.everyndays.data.Reminder
 import app.everyndays.data.ReminderJson
 import app.everyndays.data.ReminderStore
@@ -44,6 +45,7 @@ import app.everyndays.ui.DetailsScreen
 import app.everyndays.ui.EditScreen
 import app.everyndays.ui.ListScreen
 import app.everyndays.ui.Palette
+import app.everyndays.ui.SettingsScreen
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -55,6 +57,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         ReminderStore.init(this)
+        DayClock.init(this)
         if (savedInstanceState == null) openRequest.value = reminderIdFrom(intent)
         setContent {
             AppTheme {
@@ -85,7 +88,9 @@ private fun parentOf(route: String): String = when {
 private fun App(openRequest: MutableState<Long?>) {
     val ctx = LocalContext.current
     val items by ReminderStore.items.collectAsState()
-    var today by remember { mutableStateOf(LocalDate.now()) }
+    val dayEndHour by DayClock.dayEndHour.collectAsState()
+    var today by remember { mutableStateOf(DayClock.today()) }
+    LaunchedEffect(dayEndHour) { today = DayClock.today() }
     var route by rememberSaveable { mutableStateOf("list") }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -106,7 +111,7 @@ private fun App(openRequest: MutableState<Long?>) {
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                today = LocalDate.now()
+                today = DayClock.today()
                 notificationsOn = notificationsEnabled(ctx)
                 Scheduler.reconcile(ctx)
             }
@@ -144,12 +149,17 @@ private fun App(openRequest: MutableState<Long?>) {
         }
     }
 
-    fun complete(r: Reminder, skipped: Boolean) {
-        val now = LocalDate.now()
-        val updated = ReminderStore.complete(r.id, now, skipped) ?: return
+    fun complete(r: Reminder, skipped: Boolean, on: LocalDate? = null) {
+        val now = DayClock.today()
+        val date = on ?: now
+        val updated = ReminderStore.complete(r.id, date, skipped) ?: return
         Scheduler.cancelNotifications(ctx, r.id)
         Scheduler.reconcile(ctx)
-        val what = if (skipped) "Skipped" else "Done"
+        val what = when {
+            skipped -> "Skipped"
+            date != now -> "Done on ${Format.commaDate(date, now)}"
+            else -> "Done"
+        }
         val text = when {
             !updated.finished -> "$what. Next: ${Format.commaDate(updated.nextDue, now)}"
             r.schedule.isRecurring -> "$what. That was the last one."
@@ -159,7 +169,7 @@ private fun App(openRequest: MutableState<Long?>) {
     }
 
     fun setPaused(r: Reminder, paused: Boolean) {
-        ReminderStore.setPaused(r.id, paused, LocalDate.now())
+        ReminderStore.setPaused(r.id, paused, DayClock.today())
         Scheduler.reconcile(ctx)
         message(if (paused) "Paused. It won't remind you until you resume it." else "Resumed.")
     }
@@ -244,11 +254,21 @@ private fun App(openRequest: MutableState<Long?>) {
                             route = "list"
                         },
                         onDone = { complete(r, skipped = false) },
+                        onDoneOn = { complete(r, skipped = false, on = it) },
                         onSkip = { complete(r, skipped = true) },
                         onPause = { setPaused(r, it) },
                     )
                 }
             }
+
+            current == "settings" -> SettingsScreen(
+                dayEndHour = dayEndHour,
+                onDayEndHour = {
+                    DayClock.setDayEndHour(ctx, it)
+                    Scheduler.reconcile(ctx)
+                },
+                onBack = { route = "list" },
+            )
 
             current.startsWith("edit:") -> {
                 val id = current.removePrefix("edit:").toLongOrNull()
@@ -282,6 +302,7 @@ private fun App(openRequest: MutableState<Long?>) {
                 onDone = { complete(it, skipped = false) },
                 onBackup = { backupLauncher.launch("reminders-backup-${LocalDate.now()}.json") },
                 onRestore = { restoreLauncher.launch(arrayOf("*/*")) },
+                onSettings = { route = "settings" },
             )
         }
     }

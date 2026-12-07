@@ -74,6 +74,7 @@ fun ListScreen(
     onDone: (Reminder) -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     var showFinished by rememberSaveable { mutableStateOf(false) }
@@ -110,7 +111,7 @@ fun ListScreen(
                 bottom = padding.calculateBottomPadding() + 104.dp,
             ),
         ) {
-            item(key = "header") { Header(today, onBackup, onRestore) }
+            item(key = "header") { Header(today, onBackup, onRestore, onSettings) }
             if (notificationsOff) {
                 item(key = "banner") { NotificationsBanner(onEnableNotifications) }
             }
@@ -184,7 +185,7 @@ private fun LazyListScope.section(
 }
 
 @Composable
-private fun Header(today: LocalDate, onBackup: () -> Unit, onRestore: () -> Unit) {
+private fun Header(today: LocalDate, onBackup: () -> Unit, onRestore: () -> Unit, onSettings: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.padding(start = 24.dp, end = 8.dp, top = 24.dp, bottom = 8.dp),
@@ -210,6 +211,13 @@ private fun Header(today: LocalDate, onBackup: () -> Unit, onRestore: () -> Unit
                 Icon(Icons.Filled.MoreVert, contentDescription = "More")
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Settings") },
+                    onClick = {
+                        menu = false
+                        onSettings()
+                    },
+                )
                 DropdownMenuItem(
                     text = { Text("Back up to a file") },
                     onClick = {
